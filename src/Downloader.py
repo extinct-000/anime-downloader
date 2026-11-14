@@ -75,6 +75,7 @@ global_headers = {
     "Accept-Encoding": "gzip, deflate, br, zstd",
 }
 
+ARIA_PROCESS: Process
 
 global_video_semaphore: Semaphore = Semaphore(3)
 global_mux_semaphore: Semaphore = Semaphore(4)
@@ -222,7 +223,7 @@ async def fetch_with_global_last_phase_validation_semaphore_validation_(
 
 
 async def init_aria() -> tuple[aria2p.API, aria2p.Client, Process] | None:
-    j = 127
+    j = 400
 
     cmd = [
         "aria2c",
@@ -279,7 +280,7 @@ async def cleanup_aria(aria_process: Process):
 
 
 async def process_episode(
-    episode: Episode,
+    episode: Episode | None,
     dir_: Path,
     session: ClientSession,
     client: aria2p.Client,
@@ -685,8 +686,8 @@ async def to_Episode(
 #     return min(len(playlist.segments), 128)
 
 
-async def pipeline2(
-    episodes: list[Episode], Folder_name: str, session: ClientSession, dir_: Path
+async def pipeline(
+    episodes: list[Episode | None], Folder_name: str, session: ClientSession, dir_: Path
 ):
 
     dir_ = dir_ / (clean(Folder_name))
@@ -697,8 +698,12 @@ async def pipeline2(
 
     aria, client, process = await init_aria()  # ty:ignore[not-iterable]
 
+    global ARIA_PROCESS
+
+    ARIA_PROCESS = process
+
     for episode in episodes:
-        console.print(episode)
+        # console.print(episode)
         task = asyncio.create_task(
             process_episode(
                 episode=episode, dir_=dir_, session=session, client=client, aria=aria
@@ -714,36 +719,16 @@ async def pipeline2(
     console.print("[bold green]Everything Completed")
 
 
-async def pipeline(season: Season, session: ClientSession, dir_: Path):
+async def download(
+    session: ClientSession, dir_: Path, Folder_name: str, episodes: list[Episode | None]
+):
 
-    dir_ = dir_ / (clean(season.name))
-
-    dir_.mkdir(exist_ok=True)
-
-    tasks = []
-
-    aria, client, process = await init_aria()  # ty:ignore[not-iterable]
-
-    for idx, streams in enumerate(season.episode):
-        task = asyncio.create_task(
-            to_Episode(
-                streams=streams,  # ty:ignore[invalid-argument-type]
-                idx=idx + 1,
-                name=season.crawl_link[idx].name,
-                session=session,
-                dir_=dir_,
-                client=client,
-                aria=aria,
-            )
-        )
-        tasks.append(task)
-
-    await asyncio.gather(*tasks)
-
-    console.print("[green]Downloads completed")
-
-    await cleanup_aria(process)
-    console.print("[bold green]Everything Completed")
+    await pipeline(
+        episodes=episodes,
+        Folder_name=Folder_name,
+        session=session,
+        dir_=dir_,
+    )
 
 
 async def main():
@@ -769,7 +754,7 @@ async def main():
     asyncio.create_task(bus.flush())
     asyncio.create_task(controller.run())
 
-    await pipeline2(
+    await pipeline(
         episodes=episodes,  # ty: ignore[invalid-argument-type]
         Folder_name=name,
         session=session,
@@ -941,99 +926,16 @@ async def aria_stream(
             temp,
         )
 
-    if audio_stream:
         multicall.extend(audio_stream.multicall)
+
         total_seg += audio_stream.segment_count
 
-    # response = await fetch_with_no_semaphore(
-    #     url=episode.video_link,
-    #     session=session,
-    #     headers=episode.video_link_headers_dict,
-    # )
-
-    # console.print(response)
-
-    # dir_.mkdir(exist_ok=True)
-
-    # filename: str = clean(episode.name)
-
-    # temp: Path = dir_ / filename
-
-    # segment_txt: Path = temp / "local.m3u8"
-
-    # temp.mkdir(exist_ok=True)
-
-    # if not response.startswith("#EXTM3U"):
-    #     response = base64.b64decode(response, validate=True)
-    #
-    # try:
-    #     playlist: M3U8 = m3u8.loads(response)
-    # except:
-    #     console.print(episode)
-    #
-    # console.print(response)
-    # console.print(playlist.segments.uri)
-
-    # total_seg = len(playlist.segments.uri)
-
-    # console.print(total_seg)
-
-    # multicall: list = []
-
-    # episode_headers = [f"{k}:{v}" for k, v in episode.episode_link_headers.items()]
-    # console.print(episode_headers)
-
-    # for i, seg in enumerate(playlist.segments):
-    #     out = f"{filename} {i:05}.ts"
-    #     out = clean(out)
-    #     resolved_url = resolve_segment_url(seg.uri)
-    #
-    #     multicall.append(
-    #         {
-    #             "methodName": "aria2.addUri",
-    #             "params": [
-    #                 [urljoin(episode.video_link, resolved_url)],
-    #                 {
-    #                     "dir": str(temp),
-    #                     "out": out,
-    #                     "header": episode.video_link_headers,
-    #                 },
-    #             ],
-    #         }
-    #     )
-    #     seg.uri = out
-    #
-    # text = playlist.dumps()
-    #
-    # for i, map in enumerate(playlist.segment_map):
-    #     out = f"{filename} {i:05}.mp4"
-    #     out = clean(out)
-    #
-    #     text = text.replace(f'#EXT-X-MAP:URI="{map.uri}"', f'#EXT-X-MAP:URI="{out}"')  # ty:ignore[unresolved-attribute]
-    #
-    #     multicall.append(
-    #         {
-    #             "methodName": "aria2.addUri",
-    #             "params": [
-    #                 [urljoin(episode.video_link, map.uri)],  # ty:ignore[unresolved-attribute]
-    #                 {
-    #                     "dir": str(temp),
-    #                     "out": out,
-    #                     "header": episode.video_link_headers,
-    #                 },
-    #             ],
-    #         }
-    #     )
-    #     map.uri = out  # ty:ignore[invalid-assignment]
-    #
-    # # playlist.dumps()
-    # console.print(playlist.dumps())
-    #
-    # with open(segment_txt, "w") as file:
-    #     file.write(text)
+    # if audio_stream:
 
     await bus.emit(StartEvent(EventType.DOWNLOAD, episode.name, episode.name))
+
     result = client.multicall(multicall)
+
     gids = [gid[0] for gid in result]  # ty:ignore[not-subscriptable]
 
     remaining = set(gids)
@@ -1057,35 +959,39 @@ async def aria_stream(
             except aria2p.client.ClientException:
                 finished.add(gid)
 
+            except:
+                await cleanup_aria(ARIA_PROCESS)
+
         remaining -= finished
 
         eta = 0
         if total_speed > 0:
-            remaining_bytes = sum(
-                dl.total_length
-                for dl in [aria.get_download(g) for g in remaining]
-                if dl.total_length > 0
-            )
-            eta = remaining_bytes / total_speed
-            # console.print(f"{episode.name}|... | ETA: {eta:.1f}s")
-            completed_segment = total_seg - len(remaining) - 1
-
-            percent = (completed_segment / total_seg) * 100
-
-            await bus.emit_progress(
-                ProgressEvent(EventType.DOWNLOAD, episode.name, eta, 3.3, int(percent))
-            )
-            # console.print(
-            #     f"{percent:.2f}%  | {total_speed / 1024 / 1024:.2f}MB/s | ETA: {eta:.1f}s"
+            pass
+            # remaining_bytes = sum(
+            #     dl.total_length
+            #     for dl in [aria.get_download(g) for g in remaining]
+            #     if dl.total_length > 0
             # )
+            # eta = remaining_bytes / total_speed
+            # console.print(f"{episode.name}|... | ETA: {eta:.1f}s")
+        completed_segment = total_seg - len(remaining) - 1
+
+        percent = (completed_segment / total_seg) * 100
+
+        await bus.emit_progress(
+            ProgressEvent(EventType.DOWNLOAD, episode.name, eta, 3.3, int(percent))
+        )
+        # console.print(
+        #     f"{percent:.2f}%  | {total_speed / 1024 / 1024:.2f}MB/s | ETA: {eta:.1f}s"
+        # )
 
         # if total_speed != 0:
 
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(0.05)
 
     console.print(f"{episode.name} = {percent}")
     # console.print(f"[green bold]Completed {episode.name}[/]")
-    await asyncio.sleep(0.8)
+    await asyncio.sleep(0.3)
     await bus.emit(CompletedEvent(EventType.DOWNLOAD, episode.name))
 
     async with global_video_semaphore:
