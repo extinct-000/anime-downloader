@@ -11,6 +11,7 @@ console: Console = Console()
 class EpisodeJob:  # DTO class
     name: str
     pending: list[str]
+    future: asyncio.Future
     completed: list[str] = field(default_factory=list)
 
 
@@ -30,7 +31,7 @@ class Aria2cMonitor:
 
         future: asyncio.Future = loop.create_future()
 
-        job: EpisodeJob = EpisodeJob(name="", pending=gids)
+        job: EpisodeJob = EpisodeJob(name="", pending=gids, future=future)
 
         self.jobs[future] = job
 
