@@ -1,5 +1,5 @@
 from Utils.model import BaseEvent, StartEvent, EventType, ProgressEvent, CompletedEvent
-from Ui.UIBus import UIBus, bus
+from Ui.UIBus import UIBus
 import time
 import asyncio
 
@@ -103,9 +103,9 @@ class UIController:
 
 async def main2():
 
-    ui: UIController = UIController(bus)
+    ui: UIController = UIController(BUS)
 
-    asyncio.create_task(bus.flush())
+    asyncio.create_task(BUS.flush())
     asyncio.create_task(ui.run())
 
     id = "121"
@@ -116,13 +116,13 @@ async def main2():
 
     id4 = "124"
 
-    await bus.emit(StartEvent(EventType.SCRAPER, id, "Episode 1"))
+    await BUS.emit(StartEvent(EventType.SCRAPER, id, "Episode 1"))
 
-    await bus.emit(StartEvent(EventType.SCRAPER, id2, "Episode 1"))
+    await BUS.emit(StartEvent(EventType.SCRAPER, id2, "Episode 1"))
 
-    await bus.emit(StartEvent(EventType.DOWNLOAD, id3, "Episode 4"))
+    await BUS.emit(StartEvent(EventType.DOWNLOAD, id3, "Episode 4"))
 
-    await bus.emit(StartEvent(EventType.DOWNLOAD, id4, "Episode 5"))
+    await BUS.emit(StartEvent(EventType.DOWNLOAD, id4, "Episode 5"))
 
     for num in range(101):
         event = ProgressEvent(EventType.SCRAPER, id, 3.3, 3.3, completed=num)
@@ -135,21 +135,21 @@ async def main2():
 
         await asyncio.sleep(0.03)
 
-        await bus.emit_progress(event)
-        await bus.emit_progress(event2)
-        await bus.emit_progress(event3)
-        await bus.emit_progress(event4)
+        await BUS.emit_progress(event)
+        await BUS.emit_progress(event2)
+        await BUS.emit_progress(event3)
+        await BUS.emit_progress(event4)
 
     await asyncio.sleep(1)
 
-    await bus.emit(CompletedEvent(EventType.SCRAPER, id2))
+    await BUS.emit(CompletedEvent(EventType.SCRAPER, id2))
 
-    await bus.emit(CompletedEvent(EventType.DOWNLOAD, id3))
+    await BUS.emit(CompletedEvent(EventType.DOWNLOAD, id3))
 
     await asyncio.sleep(0.5)
 
-    await bus.emit(CompletedEvent(EventType.SCRAPER, id))
-    await bus.emit(CompletedEvent(EventType.DOWNLOAD, id4))
+    await BUS.emit(CompletedEvent(EventType.SCRAPER, id))
+    await BUS.emit(CompletedEvent(EventType.DOWNLOAD, id4))
     # await asyncio.gather(task_flush)
     # await asyncio.gather(task_run)
 
